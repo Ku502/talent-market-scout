@@ -16,6 +16,7 @@ class State(TypedDict, total=False):
     is_clear: bool                # decision flag used by the first conditional edge
     clarifying_questions: List[str]   # 1-3 questions shown to the user at the pause
     user_answers: str             # the user's reply, added when the graph resumes
+    request_resolved: bool        # False if the request is still ambiguous after the answers; caps confidence at Medium
 
     # --- Step 3: search + fetch ---
     search_plan: Dict[str, Any]   # title variants, location, country code, date range, target count

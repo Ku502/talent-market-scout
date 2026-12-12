@@ -39,6 +39,19 @@ class SearchPlan(BaseModel):
     )
     max_days_old: int = Field(default=30, description="Only postings newer than this many days.")
     target_postings: int = Field(default=50, description="How many postings we would like to analyse.")
+    request_resolved: bool = Field(
+        default=True,
+        description=(
+            "False if the request is STILL ambiguous after the user's answers (e.g. the answer was 'whatever' or "
+            "'any', or the role could mean several unrelated occupations), so the search has to cover several "
+            "interpretations. True if the role and location are pinned down."
+        ),
+    )
+    assumptions: List[str] = Field(
+        default_factory=list,
+        description="Short statements of any assumptions made because the request or answers were vague. Empty if none.",
+        max_length=3,
+    )
 
 
 # ------------------------------------------------------------------ step 4: skills extraction
