@@ -125,7 +125,10 @@ def plan_search(state: Dict[str, Any]) -> Dict[str, Any]:
     retry = state.get("retry_count", 0)
     system = (
         "You plan job-posting searches for a hiring-market report. Produce 2-4 job-title variants, the "
-        "location to search, the Adzuna country code, a date range and a target number of postings."
+        "location to search, the Adzuna country code, a date range and a target number of postings. "
+        "If the user's answers are vague or missing (for example 'whatever' or 'any'), or the role still covers "
+        "several unrelated occupations, do not silently pick one: cover the likely interpretations in the title "
+        "variants, write each assumption you made in 'assumptions', and set request_resolved to false."
     )
     if retry > 0:
         system += (
@@ -144,10 +147,15 @@ def plan_search(state: Dict[str, Any]) -> Dict[str, Any]:
     if plan_dict["country"].lower() not in SUPPORTED_COUNTRIES:
         plan_dict["country"] = "in"
     plan_dict["country"] = plan_dict["country"].lower()
-    return {
-        "search_plan": plan_dict,
-        "run_notes": state.get("run_notes", []) + [f"Search plan (attempt {retry + 1}): {plan_dict}"],
-    }
+    notes = [f"Search plan (attempt {retry + 1}): {plan_dict}"]
+    update: Dict[str, Any] = {"search_plan": plan_dict}
+    if retry == 0:  # judge the request once; broadening retries must not flip this flag
+        update["request_resolved"] = plan.request_resolved
+        notes += [f"Assumption: {a}" for a in plan.assumptions]
+        if not plan.request_resolved:
+            notes.append("Request stayed ambiguous after clarification, so several interpretations were searched; confidence is capped at Medium.")
+    update["run_notes"] = state.get("run_notes", []) + notes
+    return update
 
 
 def fetch_postings(state: Dict[str, Any]) -> Dict[str, Any]:
@@ -270,6 +278,9 @@ def analyse(state: Dict[str, Any]) -> Dict[str, Any]:
         "skills": an.count_skills(per_posting, n),
         "skills_source": source,
         "skill_batches": batches,
+        "request_resolved": state.get("request_resolved", True),
+        "broadened": state.get("retry_count", 0),
+        "requested_location": state.get("location"),
     }
 
     if n < MIN_POSTINGS:
@@ -320,7 +331,9 @@ def write_brief(state: Dict[str, Any]) -> Dict[str, Any]:
             "- Favourable: plenty of talent relative to demand; standard pay is competitive.\n"
             "- Competitive: many employers chasing the same profile; pay and ad quality matter.\n"
             "- Hard to fill: scarce talent or high demand; expect long time-to-hire or premium pay.\n"
-            "Give a one-line reason that cites a fact. Suggest one job title that matches the titles most seen."
+            "Give a one-line reason that cites a fact. Suggest one job title that matches the titles most seen. "
+            "If request_resolved is false, say in the summary that the request stayed ambiguous and the figures "
+            "mix several roles."
         )
         facts = {
             "request": {"role": state.get("role"), "location": state.get("location"), "details": state.get("details"), "clarification": state.get("user_answers")},

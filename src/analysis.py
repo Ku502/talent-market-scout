@@ -271,4 +271,27 @@ def build_insights(analysis: Dict[str, Any]) -> List[Dict[str, Any]]:
         insights.append({"text": f"Most requested skills (share of postings): {listing}.", "confidence": conf, "posting_count": n})
     else:
         insights.append({"text": "No skills could be extracted from the postings.", "confidence": "Low", "posting_count": n})
+
+    # Caveats go FIRST so the reader sees them before any number. Either one means the figures do not cleanly
+    # describe the request as made, so no insight may claim High confidence.
+    caveats = []
+    caveat_conf = "Low" if n < 10 else "Medium"
+    broadened = analysis.get("broadened", 0)
+    if broadened:
+        caveats.append(
+            f"The search was broadened {broadened} time(s) because too few postings matched. Final scope: "
+            f"'{analysis.get('search_location')}', last {analysis.get('max_days_old')} days "
+            f"(requested: '{analysis.get('requested_location')}'). The figures may not describe the requested place."
+        )
+    if not analysis.get("request_resolved", True):
+        caveats.append(
+            "The request stayed ambiguous after clarification, so several role interpretations were searched; "
+            "the figures below mix them and should be read as directional."
+        )
+    if caveats:
+        for ins in insights:
+            if ins["confidence"] == "High":
+                ins["confidence"] = "Medium"
+        for text in reversed(caveats):
+            insights.insert(0, {"text": text, "confidence": caveat_conf, "posting_count": n})
     return insights
