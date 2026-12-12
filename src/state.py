@@ -19,11 +19,12 @@ class State(TypedDict, total=False):
 
     # --- Step 3: search + fetch ---
     search_plan: Dict[str, Any]   # title variants, location, country code, date range, target count
-    postings: List[Dict[str, Any]]    # deduplicated job postings gathered so far
+    postings: List[Dict[str, Any]]    # relevant, deduplicated job postings gathered so far
     retry_count: int              # how many times we have broadened the search (max 2)
     fetch_errors: List[str]       # API/tool problems, reported later in the run notes
 
-    # --- Steps 4-5: analysis + output (filled in on Day 2) ---
-    analysis: Dict[str, Any]      # computed numbers: counts, salary stats, skills
-    brief: Dict[str, Any]         # the final structured market brief
+    # --- Steps 4-5: analysis + output ---
+    analysis: Dict[str, Any]      # computed numbers: recency, employers, salary stats, skills counts
+    brief: Dict[str, Any]         # the final structured market brief (MarketBrief as a dict, i.e. the JSON)
+    brief_markdown: str           # the same brief rendered as readable Markdown
     run_notes: List[str]          # human-readable log: questions asked, assumptions, fallbacks
