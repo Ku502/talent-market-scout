@@ -29,7 +29,11 @@ class FakeStructured:
                 return ClarityCheck(is_clear=True, questions=[])
             return ClarityCheck(is_clear=False, questions=["Which type of engineer?", "Whole state or one city?"])
         if self.schema is SearchPlan:
-            return SearchPlan(title_variants=["Data Analyst", "Business Analyst"], location="Bangalore", country="in")
+            plan = SearchPlan(title_variants=["Data Analyst", "Business Analyst"], location="Bangalore", country="in")
+            if self.llm.vague:
+                plan.request_resolved = False
+                plan.assumptions = ["The user's answer was vague, so Data and Business Analyst were both searched."]
+            return plan
         if self.schema is SkillsBatch:
             if self.llm.skills_fail:
                 raise ValueError("malformed output")
@@ -50,8 +54,8 @@ class FakeToolLLM:
 class FakeLLM:
     structured_calls: dict = {}
 
-    def __init__(self, clear=True, skills_fail=False, narrative_fail=False):
-        self.clear, self.skills_fail, self.narrative_fail = clear, skills_fail, narrative_fail
+    def __init__(self, clear=True, skills_fail=False, narrative_fail=False, vague=False):
+        self.clear, self.skills_fail, self.narrative_fail, self.vague = clear, skills_fail, narrative_fail, vague
         self.structured_calls = {}
 
     def with_structured_output(self, schema):
@@ -169,6 +173,33 @@ def test_zero_postings_still_returns_a_brief(monkeypatch):
     assert result["analysis"]["relevant_postings"] == 0
     assert result["brief"]["hiring_outlook"]["rating"] == "Hard to fill"
     assert result["brief"]["insights"][0]["confidence"] == "Low"
+
+
+def test_vague_answer_states_assumptions_and_caps_confidence(monkeypatch):
+    result = run_graph(monkeypatch, FakeLLM(clear=True, vague=True), FakeSearch(per_call=30), "t9")
+    insights = result["brief"]["insights"]
+    assert "ambiguous" in insights[0]["text"]                       # caveat comes first
+    assert all(i["confidence"] != "High" for i in insights)        # 30 postings would normally be High
+    notes = result["brief"]["run_notes"]
+    assert any(n.startswith("Assumption:") for n in notes)
+    assert any("capped at Medium" in n for n in notes)
+
+
+def test_broadened_search_is_disclosed_and_caps_confidence(monkeypatch):
+    # 18 postings per fetch: the first round (18 < 20) triggers one broadening, giving 36 postings.
+    # 36 postings would normally be High confidence.
+    result = run_graph(monkeypatch, FakeLLM(clear=True), FakeSearch(per_call=18), "t11")
+    assert result["retry_count"] == 1
+    insights = result["brief"]["insights"]
+    assert "broadened 1 time(s)" in insights[0]["text"]
+    assert "requested: 'Bangalore'" in insights[0]["text"]
+    assert all(i["confidence"] != "High" for i in insights)
+
+
+def test_resolved_request_keeps_high_confidence(monkeypatch):
+    result = run_graph(monkeypatch, FakeLLM(clear=True), FakeSearch(per_call=30), "t10")
+    assert any(i["confidence"] == "High" for i in result["brief"]["insights"])
+    assert not any("ambiguous" in i["text"] for i in result["brief"]["insights"])
 
 
 def test_dedupe_and_parse():
