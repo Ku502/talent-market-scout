@@ -35,6 +35,7 @@ intake -> check_clarity --clear--> plan_search -> fetch_postings --enough--> ana
 - **Salary.** Annual amounts in the country's currency as reported by Adzuna. Salaries Adzuna merely *predicts* are ignored. Each posting counts once (midpoint of min/max). Values more than 10x away from the median are dropped and reported. A salary band is given only if at least 5 postings disclose pay.
 - **Skills batching.** Skills are extracted in batches of 25 postings per LLM call and merged, so large result sets never overflow the context window. Spelling variants are merged (Postgres = PostgreSQL), and each skill counts once per posting.
 - **Confidence tags.** High >= 30 postings, Medium 10-29, Low < 10. If fewer than 25% of postings disclose pay, the pay insight drops one level, because employers that publish pay are not a random sample.
+- **Honest scope.** If the request stays ambiguous after the user's answers, or the search had to be broadened (for example Texas became the whole United States), the brief opens with a caveat insight saying so, and no insight may be tagged High.
 - **Failure handling.** Malformed LLM output is retried 3 times. If skill extraction still fails, a dictionary matcher is used for that batch; if the narrative fails, a template summary is used. Both are flagged in the run notes. Adzuna calls retry with backoff on timeouts, rate limits and server errors.
 
 ## Known limitations
@@ -42,4 +43,3 @@ intake -> check_clarity --clear--> plan_search -> fetch_postings --enough--> ana
 - Job-board postings are not the whole market, and one role can appear under several titles.
 - The dictionary fallback only knows common skills.
 - State is kept in memory (`MemorySaver`), so a paused run is lost if the process exits.
-- Adzuna returns only a short snippet of each posting's description, so skill shares are understated (for example SQL shows in only about 8% of Data Analyst snippets).
