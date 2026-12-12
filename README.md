@@ -2,7 +2,7 @@
 
 
 
-\*\*Live demo:\*\* https://talent-market-scout-2ms7.onrender.com (free tier, so the first load can take about a minute)
+Live demo: https://talent-market-scout-2ms7.onrender.com (free tier, so the first load can take about a minute)
 
 
 
