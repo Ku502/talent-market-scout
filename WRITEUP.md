@@ -56,5 +56,7 @@ answers are written to the run notes.
 2. An "unknown" outlook, and caveats when coverage looks poor.
 3. Better evidence: full posting text where the source's terms allow it, and a small hand-labelled set to measure
    skill-extraction accuracy.
-4. Persistent checkpoints (`SqliteSaver`), parallel batches with `Send`, and a minimal web UI that handles the pause.
+4. Persistent checkpoints (`SqliteSaver`, needed before running more than one web worker) and parallel batches with `Send`.
 5. A LangGraph `Store` to remember preferences such as currency across runs.
+
+A minimal web UI (`app.py`, `web/index.html`) runs the same graph, shows the pause and resumes it; it is deployed on Render with per-IP and daily run limits.

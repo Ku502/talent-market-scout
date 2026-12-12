@@ -18,6 +18,20 @@ pytest -q                                                           # offline te
 ```
 `--out` writes `<prefix>.json` (the structured brief) and `<prefix>.md` (readable version).
 
+### Web UI
+```bash
+uvicorn app:app --port 8000      # then open http://localhost:8000
+```
+A small FastAPI wrapper (`app.py`) runs the same graph in a background thread. The page polls the run; when the graph
+pauses at `interrupt()` it shows the clarifying questions, and your answers are sent back as `Command(resume=...)` on
+the same `thread_id`.
+
+**Deploy (Render, free tier):** Web Service from this repo. Build: `pip install -r requirements.txt`.
+Start: `uvicorn app:app --host 0.0.0.0 --port $PORT --workers 1`. Set `GROQ_API_KEY`, `ADZUNA_APP_ID`,
+`ADZUNA_APP_KEY` in Render's environment settings (never in the repo). Optional: `LLM_MODEL`, `RATE_LIMIT_PER_HOUR`
+(default 10), `DAILY_RUN_LIMIT` (default 60) to protect the public demo's quota. The free tier sleeps after ~15 min
+idle, so the first request can take about a minute.
+
 ## Graph
 ```
 intake -> check_clarity --clear--> plan_search -> fetch_postings --enough--> analyse -> write_brief
@@ -42,4 +56,4 @@ intake -> check_clarity --clear--> plan_search -> fetch_postings --enough--> ana
 - Adzuna salary data is sparse and partly estimated; pay figures describe only postings that state pay.
 - Job-board postings are not the whole market, and one role can appear under several titles.
 - The dictionary fallback only knows common skills.
-- State is kept in memory (`MemorySaver`), so a paused run is lost if the process exits.
+- State is kept in memory (`MemorySaver`), so a paused run is lost if the process exits. For the same reason the web app must run with a single worker.

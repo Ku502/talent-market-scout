@@ -4,4 +4,6 @@ langchain-groq>=0.3
 pydantic>=2
 requests
 python-dotenv
+fastapi>=0.110
+uvicorn>=0.29
 pytest

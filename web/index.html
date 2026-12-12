@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Talent Market Scout</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1b2230; --muted: #5b667a; --line: #dfe3ea;
+    --accent: #2457d6; --accent-text: #ffffff;
+    --high: #1a7f4b; --high-bg: #e3f4ea; --med: #8a5a00; --med-bg: #fdf0d3; --low: #a1332b; --low-bg: #fbe4e1;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151b; --card: #1b2029; --text: #e8ebf1; --muted: #9aa5b8; --line: #2c3341;
+      --accent: #6d97ff; --accent-text: #0d1424;
+      --high: #6fd3a0; --high-bg: #16372a; --med: #f2c46d; --med-bg: #3a2f14; --low: #f0958c; --low-bg: #3d1f1c;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  h2 { font-size: 1.05rem; margin: 24px 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 16px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; font-size: .92rem; }
+  input, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+  input:focus, textarea:focus, button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .row { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+  @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+  button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .hidden { display: none; }
+  .status { display: flex; gap: 10px; align-items: center; color: var(--muted); }
+  .spin { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+  .err { color: var(--low); font-weight: 600; }
+  ol.q { padding-left: 20px; margin: 8px 0; }
+  .badge { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: .78rem; font-weight: 700; margin-right: 6px; }
+  .High { background: var(--high-bg); color: var(--high); } .Favourable { background: var(--high-bg); color: var(--high); }
+  .Medium { background: var(--med-bg); color: var(--med); } .Competitive { background: var(--med-bg); color: var(--med); }
+  .Low { background: var(--low-bg); color: var(--low); } .Hard { background: var(--low-bg); color: var(--low); }
+  ul.insights { list-style: none; padding: 0; margin: 0; }
+  ul.insights li { padding: 10px 0; border-top: 1px solid var(--line); }
+  ul.insights li:first-child { border-top: 0; }
+  .meta { color: var(--muted); font-size: .82rem; }
+  .chips span { display: inline-block; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; margin: 2px 4px 2px 0; font-size: .88rem; }
+  details { margin-top: 16px; } summary { cursor: pointer; font-weight: 600; }
+  details ul { color: var(--muted); font-size: .9rem; padding-left: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Talent Market Scout</h1>
+  <p class="sub">Enter a role and a place. The agent asks if it needs more detail, reads real job postings, and writes a short market brief.</p>
+
+  <form id="form" class="card">
+    <div class="row">
+      <div><label for="role">Role</label><input id="role" required minlength="2" maxlength="80" placeholder="Data Analyst"></div>
+      <div><label for="location">Location</label><input id="location" required minlength="2" maxlength="80" placeholder="Bangalore"></div>
+    </div>
+    <label for="details">Details (optional)</label>
+    <input id="details" maxlength="300" placeholder="Seniority, remote or on-site, currency...">
+    <button id="go" type="submit">Build brief</button>
+  </form>
+
+  <div id="status" class="card hidden" role="status" aria-live="polite"><div class="status"><div class="spin"></div><span id="statusText"></span></div></div>
+
+  <form id="askForm" class="card hidden">
+    <strong>The agent needs more information</strong>
+    <ol id="questions" class="q"></ol>
+    <label for="answer">Your answer</label>
+    <textarea id="answer" required maxlength="500" rows="2" placeholder="e.g. Software engineer, Austin"></textarea>
+    <button id="send" type="submit">Continue</button>
+  </form>
+
+  <p id="error" class="err hidden" role="alert"></p>
+  <section id="result" class="hidden"></section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let runId = null, timer = null;
+
+function show(id, on) { $(id).classList.toggle("hidden", !on); }
+function setStatus(text) { $("statusText").textContent = text; show("status", !!text); }
+function fail(msg) { clearInterval(timer); setStatus(""); show("askForm", false); $("error").textContent = msg; show("error", true); $("go").disabled = false; }
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+
+async function call(url, body) {
+  const res = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Please check the fields and try again.");
+  return data;
+}
+
+function poll() {
+  clearInterval(timer);
+  timer = setInterval(async () => {
+    try {
+      const job = await call("/api/runs/" + runId);
+      if (job.status === "running") { setStatus("Working: planning the search, reading postings, analysing (usually 30 to 60 seconds)..."); }
+      else if (job.status === "needs_input") { clearInterval(timer); setStatus(""); showQuestions(job.questions); }
+      else if (job.status === "done") { clearInterval(timer); setStatus(""); $("go").disabled = false; render(job.brief); }
+      else { fail(job.error || "Something went wrong."); }
+    } catch (e) { fail(e.message); }
+  }, 2000);
+}
+
+function showQuestions(qs) {
+  const ol = $("questions"); ol.replaceChildren();
+  qs.forEach((q) => ol.appendChild(el("li", "", q)));
+  $("answer").value = ""; show("askForm", true); $("answer").focus();
+}
+
+function render(b) {
+  const root = $("result"); root.replaceChildren();
+  const rating = b.hiring_outlook.rating;
+  const head = el("div", "card");
+  const badge = el("span", "badge " + rating.split(" ")[0], "Hiring outlook: " + rating);
+  head.append(badge, el("span", "", b.hiring_outlook.reason), el("h2", "", "Summary"), el("p", "", b.summary));
+  root.appendChild(head);
+
+  const ins = el("div", "card"); ins.appendChild(el("h2", "", "Insights")); ins.firstChild.style.marginTop = "0";
+  const ul = el("ul", "insights");
+  b.insights.forEach((i) => {
+    const li = el("li");
+    li.append(el("span", "badge " + i.confidence, i.confidence + " confidence"), el("span", "meta", i.posting_count + " postings"), el("div", "", i.text));
+    ul.appendChild(li);
+  });
+  ins.appendChild(ul); root.appendChild(ins);
+
+  const rec = el("div", "card"); const r = b.recommendations;
+  rec.appendChild(el("h2", "", "Recommendations")); rec.firstChild.style.marginTop = "0";
+  const t = el("p"); t.append(el("strong", "", "Suggested job title: "), r.suggested_title);
+  const s = el("p"); s.append(el("strong", "", "Salary band: "), r.salary_band || "Not enough disclosed pay data to recommend a band");
+  const sk = el("div", "chips"); r.top_skills.forEach((x) => sk.appendChild(el("span", "", x)));
+  rec.append(t, s, el("strong", "", "Skills to lead the job description with:"), sk); root.appendChild(rec);
+
+  const d = el("details"); d.appendChild(el("summary", "", "Run notes"));
+  const nl = el("ul"); b.run_notes.forEach((n) => nl.appendChild(el("li", "", n))); d.appendChild(nl); root.appendChild(d);
+  show("result", true); root.scrollIntoView({ behavior: "smooth" });
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  show("error", false); show("result", false); show("askForm", false); $("go").disabled = true;
+  try {
+    const run = await call("/api/runs", { role: $("role").value, location: $("location").value, details: $("details").value });
+    runId = run.id; setStatus("Starting..."); poll();
+  } catch (err) { fail(err.message); }
+});
+
+$("askForm").addEventListener("submit", async (e) => {
+  e.preventDefault(); $("send").disabled = true;
+  try {
+    await call("/api/runs/" + runId + "/answer", { answer: $("answer").value });
+    show("askForm", false); setStatus("Resuming with your answer..."); poll();
+  } catch (err) { fail(err.message); }
+  $("send").disabled = false;
+});
+</script>
+</body>
+</html>
