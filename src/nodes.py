@@ -1,4 +1,4 @@
-"""The graph's nodes. Each node is a plain function: state in -> dict of state updates out."""
+﻿"""The graph's nodes. Each node is a plain function: state in -> dict of state updates out."""
 import os
 import re
 from typing import Any, Dict, List
@@ -18,7 +18,7 @@ def get_llm():
     """Build the chat model. Swap provider here only; nothing else in the code cares."""
     from langchain_groq import ChatGroq
 
-    return ChatGroq(model=os.getenv("LLM_MODEL", "llama-3.3-70b-versatile"), temperature=0)
+    return ChatGroq(model=os.getenv("LLM_MODEL", "openai/gpt-oss-120b"), temperature=0)
 
 
 # --------------------------------------------------------------------------- helpers
