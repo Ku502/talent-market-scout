@@ -1,0 +1,7 @@
+langgraph>=0.4
+langchain-core>=0.3
+langchain-groq>=0.3
+pydantic>=2
+requests
+python-dotenv
+pytest
