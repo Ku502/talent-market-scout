@@ -2,7 +2,8 @@
 
 Usage:
     python main.py "Data Analyst" "Bangalore"
-    python main.py "Engineer" "Texas" --details "remote ok" --save samples/ambiguous.json
+    python main.py "Engineer" "Texas" --out samples/ambiguous_request
+        (writes samples/ambiguous_request.json and samples/ambiguous_request.md)
 """
 import argparse
 import json
@@ -39,16 +40,18 @@ def main() -> None:
     parser.add_argument("role")
     parser.add_argument("location")
     parser.add_argument("--details", default="")
-    parser.add_argument("--save", help="write the final state to this JSON file")
+    parser.add_argument("--out", help="path prefix for output files, e.g. samples/clear_request (.json and .md are added)")
     args = parser.parse_args()
 
     result = run(args.role, args.location, args.details)
-    print("\n=== RESULT ===")
-    print(json.dumps(result.get("brief", {}), indent=2, ensure_ascii=False))
-    if args.save:
-        with open(args.save, "w", encoding="utf-8") as f:
-            json.dump(result.get("brief", {}), f, indent=2, ensure_ascii=False)
-        print(f"\nSaved to {args.save}")
+    print("\n" + result["brief_markdown"])
+
+    if args.out:
+        with open(args.out + ".json", "w", encoding="utf-8") as f:
+            json.dump(result["brief"], f, indent=2, ensure_ascii=False)
+        with open(args.out + ".md", "w", encoding="utf-8") as f:
+            f.write(result["brief_markdown"])
+        print(f"Saved {args.out}.json and {args.out}.md")
 
 
 if __name__ == "__main__":
